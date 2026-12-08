@@ -19,6 +19,10 @@ on:
     - cron: "0 0 * * *"
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   window-build:
     runs-on: windows-latest
@@ -1260,10 +1264,14 @@ jobs:
           path: 2024-10-22-raspios-bookworm-arm64-lite.img.xz
   
   upload_to_release:
+    concurrency:
+      group: nightly-publish
+      cancel-in-progress: false
+      queue: max
     permissions: write-all
     runs-on: [self-hosted, Linux, ARM64, linux-container]
     if: github.event_name == 'schedule'
-    needs: [linux-x86-build, window-msvc2019-build, ios-build, window-build, android-build]  # Specify the job dependencies
+    needs: [linux-x86-build, window-msvc2019-build, ios-build, window-build, android-build, raspberry-pi-build, raspberry-pi-build-and-image-64bit]  # Specify the job dependencies
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v4
